@@ -75,6 +75,16 @@ export function AppearanceProvider({ children }) {
     }
   }, [appearance, motion, resolvedTheme]);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    const updateVisibility = () => {
+      root.dataset.pageVisible = document.visibilityState === "visible" ? "true" : "false";
+    };
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
   const value = useMemo(
     () => ({ appearance, setAppearance, changeAppearance, motion, setMotion, resolvedTheme }),
     [appearance, changeAppearance, motion, resolvedTheme],

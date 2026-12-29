@@ -15,11 +15,23 @@ const features = [
   { id: "prompt-generator", Icon: Sparkles, title: "Shape a stronger prompt", copy: "Turn an idea into a structured prompt, then refine it.", Illustration: PromptEngineeringIllustration },
 ];
 
+function setSurfacePointerLight(event) {
+  if (event.pointerType === "touch" || document.documentElement.dataset.motion === "off" || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+  const bounds = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty("--surface-pointer-x", `${event.clientX - bounds.left}px`);
+  event.currentTarget.style.setProperty("--surface-pointer-y", `${event.clientY - bounds.top}px`);
+}
+
+function clearSurfacePointerLight(event) {
+  event.currentTarget.style.removeProperty("--surface-pointer-x");
+  event.currentTarget.style.removeProperty("--surface-pointer-y");
+}
+
 function HomeFeature({ feature, index }) {
   const { ref, isVisible, hasEntered } = useViewportMotion();
   const { id, Icon, title, copy: description, Illustration } = feature;
   return <article ref={ref} data-motion-visible={isVisible} data-motion-entered={hasEntered} className="v3-home-feature motion-section-entry">
-    <div className="v3-home-feature-art" data-reverse={index === 1}><Illustration/></div>
+    <div className="v3-home-feature-art" data-reverse={index === 1} onPointerMove={setSurfacePointerLight} onPointerLeave={clearSurfacePointerLight}><Illustration/></div>
     <div className="v3-home-feature-copy"><span className="v3-home-feature-icon"><Icon aria-hidden="true"/></span><span className="section-kicker">0{index + 1} / {id.replace("-", " ")}</span><h3>{title}</h3><p>{description}</p><Link to={`/${id}`}>Explore {title.toLowerCase()} <ArrowUpRight aria-hidden="true"/></Link></div>
   </article>;
 }
@@ -50,7 +62,7 @@ export default function Home() {
     } catch { setSaved(false); }
   }
 
-  return <div className={`v3-home${playIntro ? " v3-home--intro" : ""}`}>
+  return <div data-motion-visible={heroIsVisible} className={`v3-home${playIntro ? " v3-home--intro" : ""}`}>
     <header className="v3-home-header glass-surface">
       <Link className="v3-home-brand" to="/" aria-label="English Assistant home"><span className="brand-mark" aria-hidden="true">e</span><span>English Assistant</span></Link>
       <nav className="v3-home-nav" aria-label="Homepage navigation"><a href="#tools"><Sparkles aria-hidden="true"/> Tools</a><a href="#how-it-works"><CircleHelp aria-hidden="true"/> How it works</a><AnimatedNavLink to="/dashboard">Workspace</AnimatedNavLink></nav>
@@ -67,7 +79,7 @@ export default function Home() {
           <div className={`v3-home-actions${playIntro ? " motion-soft-stagger" : ""}`}><AnimatedNavLink to="/dashboard" className="animated-button animated-button--primary" icon={ArrowRight}>Get Started</AnimatedNavLink><a className="animated-button animated-button--secondary" href="#tools">Explore Tools <ArrowDownRight aria-hidden="true"/></a></div>
           <p className="v3-home-privacy"><LockKeyhole aria-hidden="true"/> Your work stays in your browser until you submit it to a configured provider.</p>
         </div>
-        <div className="v3-home-hero-art"><HeroIllustration theme={resolvedTheme} layout="auto"/></div>
+        <div className="v3-home-hero-art" onPointerMove={setSurfacePointerLight} onPointerLeave={clearSurfacePointerLight}><HeroIllustration theme={resolvedTheme} layout="auto"/></div>
       </section>
 
       <section className="v3-home-tools" id="tools" aria-labelledby="v3-tools-title"><div className="v3-home-section-heading"><span className="section-kicker">A focused set of tools</span><h2 id="v3-tools-title">Make room for clearer thinking.</h2></div>
