@@ -1,235 +1,215 @@
-# AI English Work Assistant
+# English Assistant
 
-A personal English productivity tool: translate (English ⇄ Malayalam), and check
-spelling/grammar in one simple page — no login, no clutter.
+A locally runnable language productivity application for translation, writing review, and prompt engineering. English Assistant brings these workflows into one React interface with a Django API and configurable local or external providers.
 
-Built for **personal use, no login**. Free/open-source tools power everything;
-no API keys required to get it running (though quality depends on which free
-services you actually run — see notes below).
+**Project type:** personal local productivity app and engineering portfolio project. The current implementation is not approved for unrestricted public production use.
 
-**Three tools only, on purpose:** Translator, Text Checker (spelling + grammar
-combined), and Prompt Generator. Rewrite, History, and Saved Prompts were removed
-to keep this simple and fast to actually use day to day.
+[GitHub repository](https://github.com/Fazil254/English-Assistant) · Local preview: `http://127.0.0.1:5176/`
 
-## Stack
+## Problem and approach
 
-- **Frontend:** React + Vite, plain CSS, `react-router-dom`, `axios`
-- **Backend:** Django + Django REST Framework, SQLite
-- **Grammar & spelling:** [LanguageTool](https://languagetool.org/) (self-hosted or public API)
-- **Translation:** [LibreTranslate](https://libretranslate.com/) (self-hosted or public instance)
-- **AI (rewrite, prompt generation):** [Ollama](https://ollama.com/) running a local model
+Writers often switch between separate tools to translate a sentence, check spelling and grammar, and turn an idea into a useful AI prompt. English Assistant puts those tasks in one workspace while keeping provider choice visible and retaining local control of the application.
 
-## 1. Backend setup
+The standard setup uses a local LanguageTool HTTP service and local Ollama model. MyMemory is used for translation and receives submitted translation text. An optional Groq provider is hosted and receives submitted prompt text.
 
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate      # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env          # edit if your service URLs differ
-python manage.py migrate
-python manage.py runserver
+## Features
+
+- Translation between English and Malayalam, Hindi, Tamil, and Arabic in eight English-centered directions.
+- Multilingual text input, Unicode-safe provider requests, Arabic right-to-left handling, and long-input chunking for MyMemory.
+- Grammar and spelling review through a configured LanguageTool endpoint.
+- Suggestion review and a shared local ignored-word list.
+- AI prompt generation and improvement through Ollama; optional Groq configuration.
+- Structured, paragraph, and bullet-point prompt result formats, plus prompt comparison and text download.
+- Home, Dashboard, Translator, Text Checker, Prompt Engineering, Settings, and an interactive `/ui-kit` route.
+- Light, Dark, and System appearances, reduced-motion preference, Liquid Glass controls, and optional interface and typing sounds.
+- Local sound previews and two user-selected Pixabay MP3 assets. Raw MP3 files are deliberately excluded from Git tracking.
+
+## Technology and architecture
+
+- **Frontend:** React 18, React Router, Vite 8, Axios, Lucide icons.
+- **Backend:** Python 3.14, Django 5.2 LTS, Django REST Framework, SQLite for local development.
+- **Language services:** MyMemory, LanguageTool 6.6, Ollama with `qwen2.5:1.5b`.
+- **Local runtime:** Node.js 22, Java 17, Windows PowerShell.
+
+```mermaid
+flowchart LR
+  B[Browser on localhost:5176] --> V[React and Vite]
+  V -->|/api proxy| D[Django API on localhost:8002]
+  D --> M[MyMemory over HTTPS]
+  D --> L[LanguageTool on localhost:8010]
+  D --> O[Ollama on localhost:11434]
+  D --> DB[(Local SQLite)]
 ```
 
-Backend runs at `http://localhost:8000`.
+The Vite development proxy forwards `/api` requests to Django. LanguageTool and Ollama are configured on loopback. MyMemory is external. The repository’s convenience script `start-local-services.ps1` uses its original default app ports 5173 and 8000; the canonical preview commands below explicitly use ports **5176 and 8002**.
 
-## 2. Frontend setup
+## Requirements
 
-```bash
-cd frontend
-npm install
-npm run dev
+- Windows 10/11 and PowerShell.
+- Python 3.14 (the verified environment used 3.14.2).
+- Node.js 22 or a compatible current LTS release.
+- Java 17 for the standalone LanguageTool server.
+- Ollama and enough memory/storage for `qwen2.5:1.5b`.
+- Network access for MyMemory. No paid subscription is required by the standard setup.
+
+## Installation
+
+Install Python, Node.js, Java, and Ollama from their official sources. This repository does not include downloaded runtimes or model weights.
+
+From the repository root in PowerShell:
+
+```powershell
+Set-Location backend
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Set-Location ..\frontend
+npm ci
+Set-Location ..\backend
+Copy-Item .env.example .env
 ```
 
-Frontend runs at `http://localhost:5173` and proxies `/api` calls to the Django backend.
+Edit `backend/.env` locally if provider or security settings need to change. Never paste the file contents into an issue or commit it. The example config selects MyMemory, LanguageTool on port 8010, and Ollama with `qwen2.5:1.5b` on port 11434. Optional credential variables are empty in the example.
 
-## 3. The free/open-source services
+For a **fresh clone with no local database**, create its schema once:
 
-None of these are required just to load the app — but each tool will show a clear
-"service unavailable" message until its backing service is running.
-
-### LanguageTool (Grammar + Spelling)
-Easiest: run it locally with Docker —
-```bash
-docker run -d -p 8010:8010 erikvl87/languagetool
-```
-This matches the default `LANGUAGETOOL_URL` in `.env.example`. Alternatively, point
-`LANGUAGETOOL_URL` at the public API (`https://api.languagetool.org/v2/check`) — it works,
-but has rate limits.
-
-### LibreTranslate (Translator)
-```bash
-docker run -d -p 5000:5000 libretranslate/libretranslate
-```
-**Note on quality:** Malayalam is a lower-resource language for machine translation.
-LibreTranslate's English↔Malayalam quality is noticeably rougher than a commercial
-engine like Google Translate. If translation quality matters more than staying fully
-free, this is the one component worth reconsidering later — the service layer
-(`backend/core/services/translation_service.py`) is written so a different provider
-can be swapped in without touching any other file.
-
-### Ollama (AI Rewrite + Prompt Generator)
-```bash
-ollama pull llama3.1
-ollama serve
-```
-**Note on hardware:** local LLM quality and speed depend heavily on your machine.
-A model like `llama3.1` (8B) needs roughly 8GB+ of free RAM to run at a usable speed;
-without a GPU, responses can take a while. If your machine struggles, try a smaller
-model (e.g. `llama3.2` or `phi3`) and update `AI_MODEL` in `.env`.
-
-## 4. What was intentionally left out of this build
-
-Per the "personal use" requirement:
-- **No login/authentication.** Every tool and every saved item is available immediately,
-  stored in one local SQLite database with no `user` field anywhere.
-- **No landing/marketing page.** The Dashboard is the home page.
-
-## 5. How the Text Checker works
-
-One text box. Two buttons at the bottom: **Fix Spelling** and **Fix Grammar**.
-
-Clicking either one **applies the corrections immediately** in the box — no extra
-click needed. Below, a table lists every change that was made (spelling and grammar
-both use the same table, tagged by type), each with a single **Ignore** button.
-
-Hitting **Ignore** on a row:
-- Reverts just that one change back to your original wording.
-- If it was a spelling correction, the word is also added to a permanent whitelist
-  (manage it anytime in **Settings → Ignored words**) — so a name or brand word only
-  ever needs to be taught once, and it's never flagged again in spelling *or* grammar.
-
-The spell checker also never touches capitalized words mid-sentence in the first place
-(treated as likely proper nouns), so most names are skipped automatically before you
-ever see them in the table.
-
-## 6. Hosting it online for free
-
-Everything below is free, no credit card required anywhere. The trade-off: a few
-of the "free/self-hosted" services from section 3 can't run on a free host at all
-(Ollama needs real, persistent compute), so this swaps them for free **hosted APIs**
-instead. The code already supports both — you just flip an environment variable.
-
-| Piece | Local dev | Free hosted deploy |
-|---|---|---|
-| Frontend | `npm run dev` | **Vercel** (free) |
-| Backend | `python manage.py runserver` | **Render** free web service |
-| Translation | LibreTranslate (Docker) | **MyMemory API** (free, no key) |
-| Grammar/Spelling | LanguageTool (Docker) | **public LanguageTool API** (free) |
-| AI (Prompt Generator) | Ollama (local) | **Groq API** (free, no card) |
-
-### Step 1 — Push the project to GitHub
-
-Both Render and Vercel deploy by connecting to a GitHub repo.
-
-```bash
-cd ai-english-assistant
-git init
-git add .
-git commit -m "Initial commit"
-```
-Create a new repo on GitHub, then:
-```bash
-git remote add origin https://github.com/YOUR-USERNAME/ai-english-assistant.git
-git branch -M main
-git push -u origin main
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe manage.py migrate
 ```
 
-### Step 2 — Get one free API key (Groq, for the Prompt Generator)
+For an existing database, back it up before any migration and do not reset it. The tracked-cleanup proposal removes the SQLite database from Git’s index only; the local database and existing backup are preserved in this workspace.
 
-1. Go to **console.groq.com**, sign up (no credit card).
-2. Click **API Keys → Create API Key**, copy it. You'll paste this into Render in Step 3.
+## Local provider setup
 
-*(No key is needed for translation or grammar — MyMemory and the public LanguageTool
-API both work with zero signup.)*
+Open four PowerShell terminals at the repository root. The paths below match the optional user-level installation layout used for this project. If installed elsewhere, substitute the local paths without changing global PATH or proxy settings.
 
-### Step 3 — Deploy the backend on Render
+### LanguageTool — terminal 1
 
-1. Go to **render.com**, sign up, click **New + → Web Service**.
-2. Connect your GitHub repo.
-3. Render should detect `backend/render.yaml` automatically and offer to use it —
-   accept that ("Apply"). If it doesn't detect it, configure manually:
-   - **Root Directory:** `backend`
-   - **Build Command:** `./build.sh`
-   - **Start Command:** `gunicorn config.wsgi:application`
-   - **Plan:** Free
-4. Under **Environment**, set these variables:
-   ```
-   SECRET_KEY=<click "Generate" — Render can do this for you>
-   DEBUG=False
-   ALLOWED_HOSTS=.onrender.com
-   CORS_ALLOWED_ORIGINS=          (leave blank for now — Step 5 fills this in)
-   TRANSLATION_PROVIDER=mymemory
-   LANGUAGETOOL_URL=https://api.languagetool.org/v2/check
-   AI_PROVIDER=groq
-   GROQ_API_KEY=<paste the key from Step 2>
-   AI_MODEL=llama-3.3-70b-versatile
-   ```
-5. Click **Create Web Service**. First deploy takes a few minutes. When it's done,
-   copy your backend's URL — something like `https://ai-english-assistant-backend.onrender.com`.
-
-### Step 4 — Deploy the frontend on Vercel
-
-1. Go to **vercel.com**, sign up, click **Add New → Project**.
-2. Import the same GitHub repo.
-3. Set:
-   - **Root Directory:** `frontend`
-   - **Framework Preset:** Vite (auto-detected)
-4. Under **Environment Variables**, add:
-   ```
-   VITE_API_BASE_URL=https://ai-english-assistant-backend.onrender.com/api
-   ```
-   (use the actual URL you copied in Step 3, with `/api` on the end)
-5. Click **Deploy**. When it finishes, you'll get a URL like
-   `https://ai-english-assistant.vercel.app` — that's your live site.
-
-### Step 5 — Connect the two (finish CORS)
-
-Go back to Render → your backend service → **Environment**, and set:
-```
-CORS_ALLOWED_ORIGINS=https://ai-english-assistant.vercel.app
-```
-(your actual Vercel URL from Step 4). Save — Render redeploys automatically.
-
-Open your Vercel URL. Everything should work now.
-
-### Things to know about the free tier
-
-- **Cold starts:** Render's free web service spins down after 15 minutes of no
-  traffic. The first request after that takes 30–50 seconds to wake back up —
-  normal, not a bug. Every request after that is fast until it sleeps again.
-- **Data resets on redeploy:** Render's free plan doesn't persist the SQLite file
-  across deploys, so your ignored-words list clears out each time you push new
-  code. Fine for personal use; if it bothers you, Render also offers a free
-  PostgreSQL database (expires after 90 days, then you'd recreate it).
-- **Translation quota:** MyMemory's free tier is ~5,000 characters/day per IP
-  (50,000/day if you set `MYMEMORY_EMAIL` in Render's env vars — no signup needed,
-  just add the parameter). Plenty for personal use.
-- **Groq rate limits:** generous for personal use, but if the Prompt Generator
-  ever returns a "rate-limited" error, wait a minute and try again.
-
-
-
-```
-backend/
-  config/                Django settings, root urls
-  core/services/          translation, grammar, spelling, AI, prompt logic
-  translator/ grammar/ spellchecker/ prompt_generator/   one app per tool
-
-frontend/
-  src/api/                one file per backend resource
-  src/components/         Sidebar, buttons, empty/error states
-  src/pages/
-    Dashboard.jsx
-    Translator.jsx
-    TextChecker.jsx        combined spelling + grammar
-    PromptGenerator.jsx
-    Settings.jsx            theme + ignored-words list
+```powershell
+$lt = Join-Path $PWD '.local-services\languagetool\LanguageTool-6.6'
+$java = Join-Path $PWD '.local-services\java\jdk-17.0.21.1+2-jre\bin\java.exe'
+& $java -cp "$lt\languagetool-server.jar;$lt\libs\*" org.languagetool.server.HTTPServer --port 8010
 ```
 
-## Future ideas (not built)
+### Ollama — terminal 2
 
-Rewrite tool, history log, saved-prompt library, vocabulary builder, daily practice
-mode, pronunciation help, voice input, browser extension — all intentionally left out
-to keep this small. The service-layer abstraction (`core/services/`) makes it
-straightforward to add any of these back later, or swap a free tool for a paid one.
+```powershell
+$env:OLLAMA_HOST = '127.0.0.1:11434'
+$env:OLLAMA_MODELS = Join-Path $PWD '.local-services\ollama-models'
+& '.local-services\ollama\ollama.exe' serve
+```
+
+If the model has not been downloaded, check available storage first and then run in another PowerShell terminal:
+
+```powershell
+& '.local-services\ollama\ollama.exe' pull qwen2.5:1.5b
+```
+
+### Django — terminal 3
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8002 --noreload
+```
+
+### Vite — terminal 4
+
+```powershell
+Set-Location frontend
+$env:VITE_BACKEND_PROXY_TARGET = 'http://127.0.0.1:8002'
+npm run dev -- --host 127.0.0.1 --port 5176 --strictPort
+```
+
+Open `http://127.0.0.1:5176/`. The backend health endpoint is `http://127.0.0.1:8002/api/health/`; the frontend-proxied health check is `http://127.0.0.1:5176/api/health/`. Stop foreground services with **Ctrl+C in the terminal that started each service**. Do not use a stop script against a process it did not start.
+
+## Environment configuration
+
+`backend/.env.example` lists the available settings. Important values include:
+
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_ENV`, `DEBUG` | Local development mode; public production requires `DEBUG=False`. |
+| `SECRET_KEY` | Django signing key. Production fails closed unless explicitly configured with a unique value. |
+| `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | Exact deployment hosts/origins. Development allows localhost Vite origins. |
+| `TRANSLATION_PROVIDER` | `mymemory` by default; LibreTranslate can be configured separately. |
+| `MYMEMORY_USE_SYSTEM_PROXY` | Defaults false for a provider-scoped direct MyMemory request; does not change Windows proxy settings. |
+| `LANGUAGETOOL_URL` | LanguageTool `/v2/check` endpoint; default `http://127.0.0.1:8010/v2/check`. |
+| `AI_PROVIDER`, `AI_MODEL`, `OLLAMA_URL` | Default local AI provider, model, and endpoint. |
+| `GROQ_API_KEY` | Optional hosted-provider credential. Keep it private and server-side. |
+| `MAX_TEXT_LENGTH`, `MAX_AI_OUTPUT_LENGTH` | Request and AI response size limits. |
+| `API_*_RATE` | Anonymous IP-scoped request limits. Current throttling is process-local. |
+
+The Settings page’s health indicator checks Django liveness only. It does not claim that MyMemory, LanguageTool, or Ollama is available.
+
+## API overview
+
+All application endpoints are under `/api/`; requests and responses use JSON unless noted.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/health/` | Minimal backend liveness response. |
+| `POST /api/translate/` | Translate `text` with `source_language` and `target_language`. Only the eight English-centered pairs are enabled. |
+| `POST /api/grammar/check/` | Grammar suggestions for `text`. |
+| `POST /api/spell/check/` | Spelling suggestions for `text`. |
+| `GET /api/spell/ignored/` | Read the local shared ignored-word list. |
+| `POST /api/spell/ignore/` | Add one ignored word. |
+| `DELETE /api/spell/ignored/{id}/` | Remove an ignored word. |
+| `POST /api/prompt/generate/` | Generate a prompt from an idea and optional details. |
+| `POST /api/prompt/improve/` | Improve a supplied prompt with structured validation. |
+
+Validation, rate limits, and provider failures return HTTP error responses. The API currently has no user authentication.
+
+## Testing and release checks
+
+From `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py test
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py check --deploy
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m pip_audit --local -s osv
+```
+
+From `frontend/`:
+
+```powershell
+npm audit
+npm ls --depth=0
+npm run build
+```
+
+The current frontend package defines build/dev/preview commands, not a standalone frontend unit-test script. Browser viewport, keyboard, clipboard, audio, and console checks require manual acceptance; authentic screenshot instructions are in [`docs/screenshots/README.md`](docs/screenshots/README.md).
+
+## Privacy and security
+
+- Appearance, motion, and sound preferences are stored in the browser. Translator and prompt drafts may use tab session storage. The ignored-word list is stored in the local backend database and is shared across sessions using that instance.
+- Translation text is sent to MyMemory in the default configuration. Grammar and spelling text is sent to the configured LanguageTool URL. Ollama runs locally in the standard setup; selecting Groq sends prompt text to a hosted provider.
+- The project has no user accounts. CORS is not authentication. Ignored-word endpoints expose shared state to anyone who can reach the API.
+- DRF has anonymous IP-scoped limits, but throttle counts use the configured Django cache and are not a distributed/global quota in the current local setup.
+- Development allows localhost origins and uses `DEBUG=True`. `check --deploy` reports HTTPS/HSTS and secure-cookie warnings in development. These options must be configured only after selecting a real HTTPS domain and trusted proxy; do not enable HSTS preload/subdomain policy blindly.
+- Do not expose the development server or local providers to an untrusted network. A public demo needs an access boundary, user/data policy, persistent/shared rate limiting, provider quotas, a durable database, HTTPS/proxy configuration, and a host independent of the laptop.
+
+## Known limitations
+
+- MyMemory is a translation-memory service with variable context and quality. Live checks returned Unicode text in all eight directions, but some results were paraphrased or contained an unsupported added name. Review machine translations; the app does not promise accuracy.
+- The tested local `qwen2.5:1.5b` model took about 53 seconds for one generation and 21 seconds for one improvement request through the proxy. It returned complete responses, but low-end hardware and longer prompts can be slower. No quality-reducing token limit was introduced to improve speed.
+- The Text Checker returned the contextually appropriate “apples” as its first suggestion for “a few appls for lunch.” The broader suggestion list includes “apply”; this is provider suggestion ranking, not a hardcoded application correction.
+- Local HTML routes and API health can be checked without a browser, but the final viewport/theme/keyboard/audio acceptance was not rendered in this environment. Chrome automation was blocked; see the final release report.
+- SQLite and ignored-word state are for local development. No public production-readiness claim is made.
+
+## Asset credits
+
+- **Interface audio:** Pixabay “UI Pop Sound” (asset 316482) and “App Interface Click 2” (asset 476372), under the Pixabay Content License. The local raw MP3 files are excluded from Git and public distribution. See [`THIRD_PARTY_ASSETS.md`](THIRD_PARTY_ASSETS.md) for source links and license notes.
+- **Icons:** Lucide React, ISC license; upstream license details are documented in `THIRD_PARTY_ASSETS.md`.
+- **Illustrations:** project-authored Translator, Text Checker, Prompt Engineering, organic-background, empty-state, and responsive hero fallback SVG/JSX artwork. Four supplied Phase 03B hero SVG files remain local-only because redistribution rights were not established; they are not required by the published app. No stock image or remote image request is used.
+- The project does not include Apple proprietary sounds, SF Symbols, or Apple fonts.
+
+## Screenshots and demo
+
+No screenshots or demo video are claimed as captured. Add only authentic application screenshots after manual review using the filename checklist in `docs/screenshots/README.md`. The 60-second narration plan is in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
+
+## Release status
+
+The app is suitable for a **local portfolio demonstration after manual UI acceptance**. It is **not ready for unrestricted public production deployment** because the API has no user authentication, ignored-word state is shared, rate limits are process-local, and browser acceptance remains incomplete.

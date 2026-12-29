@@ -12,11 +12,43 @@ Two layers make this reliable instead of guesswork:
 """
 import re
 import requests
+from difflib import SequenceMatcher
 from django.conf import settings
 from core.utils.responses import ServiceUnavailableError
+from core.services.languagetool_utils import get_valid_matches
 
 TIMEOUT_SECONDS = 15
 _WORD_RE = re.compile(r"[A-Za-z']+")
+
+
+def _edit_distance(left: str, right: str) -> int:
+    """Levenshtein distance, used to prefer the closest provider suggestion."""
+    left, right = left.casefold(), right.casefold()
+    previous = list(range(len(right) + 1))
+    for left_index, left_char in enumerate(left, start=1):
+        current = [left_index]
+        for right_index, right_char in enumerate(right, start=1):
+            current.append(min(
+                current[-1] + 1,
+                previous[right_index] + 1,
+                previous[right_index - 1] + (left_char != right_char),
+            ))
+        previous = current
+    return previous[-1]
+
+
+def _rank_suggestions(word: str, replacements: list) -> list:
+    # Keep LanguageTool's order for ties; its first suggestion is not always
+    # the closest spelling. For equally close strings, prefer the candidate
+    # with the strongest character-sequence overlap, then preserve provider order.
+    unique = list(dict.fromkeys(item["value"] for item in replacements if item.get("value")))
+    return sorted(
+        unique,
+        key=lambda candidate: (
+            _edit_distance(word, candidate),
+            -SequenceMatcher(None, word.casefold(), candidate.casefold(), autojunk=False).ratio(),
+        ),
+    )
 
 
 def _is_probably_a_name(word: str, offset: int, text: str) -> bool:
@@ -47,12 +79,13 @@ def check_spelling(text: str, whitelist: set, language: str = "en-US") -> dict:
             "Could not reach the spelling service. Make sure LanguageTool is running "
             f"at {settings.LANGUAGETOOL_URL}."
         ) from exc
+    except requests.exceptions.RequestException as exc:
+        raise ServiceUnavailableError("Could not complete the spelling service request. Please try again.") from exc
 
     if resp.status_code != 200:
         raise ServiceUnavailableError("The spelling service returned an error. Please try again.")
 
-    data = resp.json()
-    matches = data.get("matches", [])
+    matches = get_valid_matches(resp, text, "spelling")
 
     typo_matches = [
         m for m in matches
@@ -75,12 +108,12 @@ def check_spelling(text: str, whitelist: set, language: str = "en-US") -> dict:
         if _is_probably_a_name(word, start, text):
             continue
 
-        replacements = match.get("replacements", [])
-        if not replacements:
+        suggestions = _rank_suggestions(word, match.get("replacements", []))
+        if not suggestions:
             continue
-        suggestion = replacements[0]["value"]
+        suggestion = suggestions[0]
 
-        errors.append({"word": word, "correction": suggestion})
+        errors.append({"word": word, "correction": suggestion, "suggestions": suggestions[:8]})
 
         adj_start = start + offset_shift
         adj_end = end + offset_shift

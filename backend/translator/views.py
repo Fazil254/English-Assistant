@@ -6,7 +6,7 @@ from core.utils.validators import validate_text, validate_choice
 from core.utils.responses import ServiceUnavailableError
 from .serializers import TranslateRequestSerializer
 
-SUPPORTED_LANGUAGES = ["en", "ml"]
+SUPPORTED_LANGUAGES = ["en", "ml", "hi", "ta", "ar"]
 
 
 @api_view(["POST"])
@@ -30,3 +30,6 @@ def translate_view(request):
         return Response({"success": False, "error": str(exc)}, status=400)
 
     return Response({"success": True, "translation": translation})
+
+
+translate_view.cls.throttle_scope = "translation"

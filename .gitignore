@@ -1,0 +1,70 @@
+﻿# Local external service downloads, runtimes, models, and logs
+.local-services/
+
+# Environment files and credentials; keep safe examples
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Python environments, caches, and test output
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+**/coverage/
+**/.cache/
+*.tsbuildinfo
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Frontend dependencies, build output, and Vite caches
+**/node_modules/
+frontend/dist/
+frontend/public/audio-local/
+**/.vite/
+
+# Supplied Phase 03B hero artwork is local-only until redistribution rights are verified
+frontend/src/components/hero/illustrations/hero-dark-desktop.svg
+frontend/src/components/hero/illustrations/hero-dark-mobile.svg
+frontend/src/components/hero/illustrations/hero-light-desktop.svg
+frontend/src/components/hero/illustrations/hero-light-mobile.svg
+
+# Local databases, backups, and downloaded model data
+*.sqlite3
+*.sqlite3-*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.bak
+*.backup
+*.backup-*
+**/ollama-models/
+**/.ollama/
+
+# Local machine configuration and audit reports
+.vscode/
+PROJECT_AUDIT.md
+SETUP_REPORT.md
+PHASE_*_REPORT.md
+UI_TEST_REPORT.md
+GIT_CLEANUP_REPORT.md
+PRODUCTION_ARCHITECTURE.md
+RELEASE_CHECKLIST.md
+FINAL_RELEASE_REPORT.md
+AUDIO_INTEGRATION_REPORT.md
+FLUID_UX_FINAL_REPORT.md
+V2_*.md

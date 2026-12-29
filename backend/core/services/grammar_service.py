@@ -7,6 +7,7 @@ plain-English explanations for the "learn, don't just fix" experience.
 import requests
 from django.conf import settings
 from core.utils.responses import ServiceUnavailableError
+from core.services.languagetool_utils import get_valid_matches
 
 TIMEOUT_SECONDS = 15
 
@@ -39,12 +40,13 @@ def check_grammar(text: str, language: str = "en-US") -> dict:
             "Could not reach the grammar service. Make sure LanguageTool is running "
             f"at {settings.LANGUAGETOOL_URL}."
         ) from exc
+    except requests.exceptions.RequestException as exc:
+        raise ServiceUnavailableError("Could not complete the grammar service request. Please try again.") from exc
 
     if resp.status_code != 200:
         raise ServiceUnavailableError("The grammar service returned an error. Please try again.")
 
-    data = resp.json()
-    matches = data.get("matches", [])
+    matches = get_valid_matches(resp, text, "grammar")
 
     # Only genuine grammar/style issues here — spelling (TYPOS) is handled
     # by spell_service so the two tools don't overlap.

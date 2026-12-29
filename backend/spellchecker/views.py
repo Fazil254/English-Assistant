@@ -28,6 +28,9 @@ def spell_check_view(request):
     return Response({"success": True, **result})
 
 
+spell_check_view.cls.throttle_scope = "language"
+
+
 @api_view(["GET"])
 def ignored_words_view(request):
     words = IgnoredWord.objects.all()
@@ -51,6 +54,9 @@ def ignore_word_view(request):
     )
 
 
+ignore_word_view.cls.throttle_scope = "ignored_write"
+
+
 @api_view(["DELETE"])
 def remove_ignored_word_view(request, word_id):
     try:
@@ -59,3 +65,6 @@ def remove_ignored_word_view(request, word_id):
         return Response({"success": False, "error": "Word not found."}, status=404)
     obj.delete()
     return Response({"success": True})
+
+
+remove_ignored_word_view.cls.throttle_scope = "ignored_write"

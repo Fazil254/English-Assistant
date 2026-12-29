@@ -19,3 +19,6 @@ def grammar_check_view(request):
         return Response({"success": False, "error": str(exc)}, status=503)
 
     return Response({"success": True, **result})
+
+
+grammar_check_view.cls.throttle_scope = "language"

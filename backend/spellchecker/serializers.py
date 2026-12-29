@@ -3,7 +3,7 @@ from .models import IgnoredWord
 
 
 class SpellCheckRequestSerializer(serializers.Serializer):
-    text = serializers.CharField()
+    text = serializers.CharField(max_length=5000)
 
 
 class IgnoredWordSerializer(serializers.ModelSerializer):

@@ -41,3 +41,7 @@ def improve_prompt_view(request):
         return Response({"success": False, "error": str(exc)}, status=503)
 
     return Response({"success": True, **result})
+
+
+generate_prompt_view.cls.throttle_scope = "ai"
+improve_prompt_view.cls.throttle_scope = "ai"

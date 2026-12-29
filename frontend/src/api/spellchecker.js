@@ -1,7 +1,7 @@
 import client from "./client";
 
-export function checkSpelling(text) {
-  return client.post("/spell/check/", { text }).then((res) => res.data);
+export function checkSpelling(text, signal) {
+  return client.post("/spell/check/", { text }, { signal }).then((res) => res.data);
 }
 
 export function ignoreWord(word) {

@@ -1,5 +1,5 @@
 import client from "./client";
 
-export function checkGrammar(text) {
-  return client.post("/grammar/check/", { text }).then((res) => res.data);
+export function checkGrammar(text, signal) {
+  return client.post("/grammar/check/", { text }, { signal }).then((res) => res.data);
 }
